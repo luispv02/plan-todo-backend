@@ -2,6 +2,7 @@ const Todo = require("../models/Todo");
 
 
 const createTodo = async(req, res) => {
+
     const todo = new Todo(req.body)
 
     try {
@@ -28,12 +29,15 @@ const createTodo = async(req, res) => {
 const getAllTodos = async(req, res) => {
 
     try {
+
         const { uid } = req;
         const allTodos = await Todo.find({user: uid})
         
         return res.json({
             ok: true,
-            todos: allTodos
+            data: {
+                todos: allTodos
+            }
         })
 
     } catch (error) {
@@ -47,6 +51,7 @@ const getAllTodos = async(req, res) => {
 const updatedTodo = async(req, res) => {
 
     try {
+
         const todoId = req.params.id;
         const uid = req.uid;
         const newData = req.body;
@@ -55,29 +60,20 @@ const updatedTodo = async(req, res) => {
         const updatesArr = Object.keys(newData);
 
         const dataValid = updatesArr.every(update => dataToEdit.includes(update));
-
-        const todo = await Todo.findById(todoId);
-        if (!todo) {
-            return res.status(404).json({
-                ok: false,
-                msg: "No se encontró el todo"
-            });
-        }
         if(!dataValid){
             return res.status(400).json({
                 ok: false,
                 msg: "Campos a editar invalidos"
             });
         }
-
-        if (todo.user.toString() !== uid) {
-            return res.status(401).json({
+        
+        const todoUpdated = await Todo.findOneAndUpdate( {_id: todoId, user: uid}, newData, { new: true } )
+        if (!todoUpdated) {
+            return res.status(404).json({
                 ok: false,
-                msg: "No tienes permisos para actualizar este TODO"
+                msg: "No se encontró el todo o no tiene permisos para editar"
             });
         }
-
-        const todoUpdated = await Todo.findByIdAndUpdate(todoId, newData, { new: true })
 
         res.json({
             ok: true,
@@ -91,6 +87,75 @@ const updatedTodo = async(req, res) => {
         res.status(500).json({
             ok: false,
             msg: "Error al actualizar todo"
+        })
+    }
+}
+
+const softDeleteAllTodos = async(req, res) => {
+    try {
+        const { uid } = req;
+
+        const todosToSoftDelete = await Todo.find({ user: uid, deleted: false });
+        if (!todosToSoftDelete.length) {
+            return res.status(404).json({
+                ok: false,
+                msg: "No se encontrarón TODOs para marcar como eliminados"
+            });
+        }
+
+        await Todo.updateMany({ user: uid, deleted: false },{ deleted: true });
+
+        const updatedTodos = todosToSoftDelete.map(todo => {
+            const { _id, __v, ...rest } = todo.toObject();
+            return {
+                id: _id,
+                ...rest,
+                deleted: true,
+            }
+        });
+        return res.json({
+            ok: true,
+            msg: 'Todos marcado como eliminados',
+            data: {
+                todos: updatedTodos 
+            }
+        })
+    } catch (error) {
+        res.status(500).json({
+            ok: false,
+            msg: 'Error al eliminar todos'
+        })
+    }
+}
+
+const hardDeleteAllTodos = async(req, res) => {
+
+    try {
+
+        const { uid } = req;
+
+        const todosToDeleted = await Todo.find({user: uid, deleted: true})
+        
+        if(!todosToDeleted.length){
+            return res.status(404).json({
+                ok: false,
+                msg: "No se encontrarón TODOs para eliminar"
+            })
+        }
+
+        await Todo.deleteMany({user: uid, deleted: true })
+        return res.json({
+            ok: true,
+            msg: 'Todos eliminados',
+            data: {
+                todos: todosToDeleted
+            },
+        })
+
+    } catch (error) {
+        res.status(500).json({
+            ok: false,
+            msg: 'Error al eliminar todos'
         })
     }
 }
@@ -136,41 +201,12 @@ const hardDeleteTodoById = async(req, res) => {
 
 }
 
-const hardDeleteAllTodos = async(req, res) => {
-
-    try {
-        const { uid } = req;
-
-        const todosToDeleted = await Todo.find({user: uid})
-        if(!todosToDeleted.length){
-            return res.status(404).json({
-                ok: false,
-                msg: "No se encontrarón todos"
-            })
-        }
-
-        await Todo.deleteMany({user: uid })
-        return res.json({
-            ok: true,
-            msg: 'Todos eliminados',
-            data: {
-                todos: todosToDeleted
-            },
-        })
-
-    } catch (error) {
-        res.status(500).json({
-            ok: false,
-            msg: 'Error al eliminar todos'
-        })
-    }
-}
-
 
 module.exports = {
     createTodo,
     getAllTodos,
     updatedTodo,
-    hardDeleteTodoById,
-    hardDeleteAllTodos
+    softDeleteAllTodos,
+    hardDeleteAllTodos,
+    hardDeleteTodoById
 }

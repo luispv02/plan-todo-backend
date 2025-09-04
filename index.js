@@ -1,8 +1,8 @@
 const express = require('express');
 const { dbConnection } = require('./database/config');
 const cors = require('cors')
-
 require('dotenv').config(); 
+
 const todos = require('./routes/todos')
 const auth = require('./routes/auth')
 
@@ -17,6 +17,7 @@ app.use(express.json());
 
 app.use('/api/todos', todos)
 app.use('/api/auth', auth)
+
 
 app.use('/{*splat}', (req, res) => {
     res.status(404).json({

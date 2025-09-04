@@ -3,6 +3,7 @@ const bcrypt = require('bcrypt');
 const { generateToken } = require("../helpers/jwt");
 
 const createUser = async(req, res) => {
+
     try {
         
         const { email, password } = req.body;
@@ -34,6 +35,7 @@ const createUser = async(req, res) => {
             email: user.email,
             token
         })
+
     } catch (error) {
         res.status(500).json({ 
             ok: false,
@@ -44,19 +46,20 @@ const createUser = async(req, res) => {
 }
 
 const loginUser = async(req, res) => {
+
     try {
+
         const { email, password } = req.body;
 
         const user = await User.findOne({ email });
-
         if(!user){
             return res.status(400).json({
                 ok: false,
-                msg: 'Usuario no encontrado'
+                msg: 'Usuario no registrado'
             })
         }
 
-        const validPassword = bcrypt.compareSync(password, user.password )
+        const validPassword = await bcrypt.compare(password, user.password )
         if(!validPassword){
             return res.status(400).json({
                 ok: false,

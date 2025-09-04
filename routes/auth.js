@@ -4,6 +4,7 @@ const { createUser, loginUser, revalidateToken } = require('../controllers/auth'
 const { validateJwt } = require('../middleware/validateJwt')
 const { validateFields } = require('../middleware/validateFields')
 const { check } = require('express-validator');
+
 const router = Router()
 
 
